@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" crxlauncher=""><head>
+<html lang="ar" dir="rtl" crxlauncher-bridged="" crxlauncher=""><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>7GAME Stores | Where Games Never End</title>
@@ -188,6 +188,7 @@ nav a{padding:11px 12px;font-size:1rem}
 .views{font-size:.85rem;color:var(--mut);font-weight:400;margin-inline-start:12px}
 .rsband p.rswarn{display:inline-block;background:rgba(255,204,102,.12);border:1px solid #ffcc66;color:#ffcc66;padding:6px 14px;border-radius:10px;font-size:.95rem;margin:0 0 14px}
 #toast{display:none;position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:var(--wine);color:#fff;padding:9px 18px;border-radius:12px;z-index:30;box-shadow:0 6px 20px rgba(0,0,0,.5);max-width:88vw;text-align:center}
+.warnb{border-color:#ffcc66;background:rgba(255,204,102,.08);margin:12px 0}
 </style>
 <style></style></head>
 <body class="">
@@ -459,16 +460,57 @@ function ghCfg(){try{return JSON.parse(localStorage.getItem('g7gh')||'{}')}catch
 function ghSet(k,v){var g=ghCfg();g[k]=v.trim();try{localStorage.setItem('g7gh',JSON.stringify(g))}catch(e){}}
 function ghBox(){
   var g=ghCfg();
-  return '<div class="box" style="margin-top:20px"><h3>النشر المباشر (GitHub)</h3><p>بتتحط مرة واحدة على الجهاز ده بس، ومش بتتنشر مع الموقع. بتخلّي زرار "حفظ ونشر" يحدّث الموقع من غير ما ترفع ملف.</p><div class="form"><label>المستودع (اسم-المستخدم/اسم-المشروع)<input data-gh="repo" placeholder="myname/7game-site" value="'+esc(g.repo||'')+'"></label><label>الفرع<input data-gh="branch" placeholder="main" value="'+esc(g.branch||'')+'"></label><label class="w">رمز الوصول (Token)<input type="password" data-gh="token" autocomplete="off" value="'+esc(g.token||'')+'"></label></div></div>';
+  return '<div class="box" style="margin-top:20px"><h3>النشر المباشر (GitHub)</h3><p>بتتحفظ على العنوان ده بس (<b>'+esc(location.host)+'</b>)، ومش بتتنشر مع الموقع. لو فتحت الموقع من عنوان تاني اكتبها هناك كمان. بتخلّي زرار "حفظ ونشر" يحدّث الموقع من غير ما ترفع ملف.</p><div class="form"><label>المستودع (اسم-المستخدم/اسم-المشروع)<input data-gh="repo" placeholder="myname/7game-site" value="'+esc(g.repo||'')+'"></label><label>الفرع<input data-gh="branch" placeholder="main" value="'+esc(g.branch||'')+'"></label><label class="w">رمز الوصول (Token)<input type="password" data-gh="token" autocomplete="off" value="'+esc(g.token||'')+'"></label></div><div class="row"><button class="btn sm" data-a="ghtest">اختبار الاتصال</button><button class="btn sm ghost" data-a="bkp">تنزيل نسخة احتياطية الآن</button></div><p class="l" id="ght"></p></div>';
 }
 function b64(str){var by=new TextEncoder().encode(str),bin='';for(var i=0;i<by.length;i+=32768)bin+=String.fromCharCode.apply(null,by.subarray(i,i+32768));return btoa(bin)}
+function ghErr(e){
+  var m=String(e&&e.message||''),st=(m.match(/(\d{3})/)||[])[1];
+  if(!st)return /failed to fetch|network|load failed/i.test(m)?'مفيش اتصال بالإنترنت أو GitHub مش بيرد.':(m||'خطأ غير معروف.');
+  var mp={401:'الرمز (Token) غلط أو منتهي. اعمل رمز جديد من GitHub واكتبه في الإعدادات.',403:'الرمز مالوش صلاحية الكتابة. لازم Contents: Read and write ومختار مستودع الموقع.',404:'اسم المستودع أو الفرع غلط، أو الرمز مش مربوط بالمستودع ده.',409:'الملف اتغيّر على GitHub أثناء النشر. جرّب تاني.',422:'GitHub رفض الطلب (غالبًا تعارض). جرّب تاني.'};
+  return (mp[st]||'خطأ من GitHub.')+' [كود '+st+']';
+}
 async function ghPublish(g,html){
   var br=g.branch||'main',h={'Authorization':'Bearer '+g.token,'Accept':'application/vnd.github+json'},base='https://api.github.com/repos/'+g.repo+'/contents';
-  var r=await fetch(base+'?ref='+encodeURIComponent(br),{headers:h}),sha=null;
-  if(r.ok){(await r.json()).forEach(function(f){if(f.name==='index.html')sha=f.sha})}else if(r.status!==404)throw new Error('قراءة '+r.status);
-  var body={message:'Update site from admin',content:b64(html),branch:br};if(sha)body.sha=sha;
-  var w=await fetch(base+'/index.html',{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},h),body:JSON.stringify(body)});
-  if(!w.ok)throw new Error('كتابة '+w.status);
+  for(var k=0;k<2;k++){
+    try{
+      var r=await fetch(base+'?ref='+encodeURIComponent(br),{headers:h}),sha=null;
+      if(r.ok){(await r.json()).forEach(function(f){if(f.name==='index.html')sha=f.sha})}else if(r.status!==404)throw new Error('قراءة '+r.status);
+      var body={message:'Update site from admin',content:b64(html),branch:br};if(sha)body.sha=sha;
+      var w=await fetch(base+'/index.html',{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},h),body:JSON.stringify(body)});
+      if(!w.ok)throw new Error('كتابة '+w.status);
+      return;
+    }catch(e){if(k===0&&/(409|422)/.test(String(e&&e.message)))continue;throw e}
+  }
+}
+async function ghTest(){
+  var g=ghCfg(),m=$('ght');if(!m)return;
+  if(!g.repo||!g.token){m.textContent='اكتب المستودع والرمز الأول.';return}
+  m.textContent='جاري الاختبار...';
+  try{
+    var h={'Authorization':'Bearer '+g.token,'Accept':'application/vnd.github+json'};
+    var r=await fetch('https://api.github.com/repos/'+g.repo,{headers:h});if(!r.ok)throw new Error('قراءة '+r.status);
+    var r2=await fetch('https://api.github.com/repos/'+g.repo+'/contents?ref='+encodeURIComponent(g.branch||'main'),{headers:h});if(!r2.ok)throw new Error('قراءة '+r2.status);
+    m.textContent='✅ الاتصال بالمستودع شغال. (صلاحية الكتابة بتتأكد وقت النشر.)';
+  }catch(e){m.textContent='❌ '+ghErr(e)}
+}
+function ghWarn(){
+  var g=ghCfg();if(g.repo&&g.token)return '';
+  return '<div class="box warnb"><b>⚠️ النشر المباشر مش مفعّل على العنوان ده ('+esc(location.host)+')</b><p>بيانات GitHub بتتحفظ لكل عنوان لوحده. اكتبها مرة واحدة من إعدادات الموقع (آخر الصفحة). لحد ما تكتبها، زرار "حفظ ونشر" بينزّل ملف بس ومش بيحدّث الموقع.</p><button class="btn sm" data-a="tab" data-v="set">افتح الإعدادات</button></div>';
+}
+var IDBN='g7site',draft=null;
+function idb(){return new Promise(function(res,rej){var r=indexedDB.open(IDBN,1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+async function idbSet(k,v){var d=await idb();return new Promise(function(res,rej){var t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=function(){res()};t.onerror=function(){rej(t.error)}})}
+async function idbGet(k){var d=await idb();return new Promise(function(res,rej){var q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})}
+async function idbDel(k){var d=await idb();return new Promise(function(res,rej){var t=d.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=function(){res()};t.onerror=function(){rej(t.error)}})}
+var draftT=null;
+function draftSave(){clearTimeout(draftT);draftT=setTimeout(function(){try{idbSet('draft',{t:Date.now(),s:JSON.stringify(S)}).catch(function(){})}catch(e){}},900)}
+function draftBanner(){
+  if(!draft||dirty)return '';
+  return '<div class="box warnb"><b>🗂 فيه تعديلات محفوظة تلقائيًا ما اتنشرتش</b><p>آخر حفظ: '+esc(new Date(draft.t).toLocaleString('ar-EG'))+'. استرجعها لو ضاعت منك، أو احذفها لو مش محتاجها.</p><div class="row"><button class="btn sm" data-a="drrs">استرجاع التعديلات</button><button class="btn sm ghost" data-a="drdel">حذف المسودة</button></div></div>';
+}
+function drRestore(){
+  if(!draft)return;
+  try{var ns=JSON.parse(draft.s),keep=S.pw;S=ns;S.pw=keep;if(!Array.isArray(S.cats))S.cats=[];if(!Array.isArray(S.items))S.items=[];if(S.cats.indexOf('كروت')<0)S.cats.push('كروت');if(S.cats.indexOf('أكونتات')<0)S.cats.push('أكونتات');if(S.cats.indexOf('Virtual Reality')<0)S.cats.push('Virtual Reality');draft=null;mark();render()}catch(e){}
 }
 function buildHtml(){
   var wasEn=lang==='en';if(wasEn){lang='ar';restore()}
@@ -485,11 +527,11 @@ async function pub(){
   var html=buildHtml(),g=ghCfg(),m=$('msg');
   if(g.repo&&g.token){
     m.textContent='جاري النشر...';
-    try{await ghPublish(g,html);dirty=false;m.textContent='اتنشر ✓ الموقع هيتحدّث خلال دقيقة تقريبًا.';setTimeout(function(){if(!dirty)$('bar').className=''},6000)}
-    catch(e){m.textContent='تعذر النشر ('+(e.message||'خطأ')+'). اتأكد من المستودع والرمز. اتنزّل الملف كنسخة احتياطية.';dl(html)}
+    try{await ghPublish(g,html);dirty=false;draft=null;try{await idbDel('draft')}catch(x){}m.textContent='اتنشر ✓ الموقع هيتحدّث خلال دقيقة تقريبًا.';setTimeout(function(){if(!dirty)$('bar').className=''},6000)}
+    catch(e){m.textContent='❌ النشر فشل: '+ghErr(e)+' الموقع لسه ما اتحدّثش. اتنزّل ملف احتياطي بتعديلاتك.';dl(html)}
     return;
   }
-  dl(html);m.textContent='اتنزّل ملف index.html. عشان النشر المباشر اضبط GitHub من الإعدادات.';
+  dl(html);m.textContent='❌ النشر المباشر مش مفعّل على العنوان ده. اتنزّل ملف احتياطي، والموقع لسه ما اتحدّثش. اكتب بيانات GitHub من الإعدادات.';
 }
 var FLD={cards:['t','d','url','img'],news:['t','d','date','url','img'],preorder:['t','d','price','date','img'],offers:['t','d','price','old','until','img'],videos:['t','url'],gallery:['img','t']};
 var LBL={t:'العنوان',d:'الوصف',url:'رابط (https:// أو #store)',date:'التاريخ',price:'السعر (جنيه)',old:'السعر قبل الخصم',until:'ينتهي في',img:'صورة'};
@@ -1028,7 +1070,7 @@ function contact(){
 function opts(a,v){return a.map(function(x){return '<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>'}).join('')}
 function adminPage(){
   var tabs=[['prod','المنتجات'],['req','الطلبات'],['set','إعدادات الموقع'],['home','أقسام الرئيسية'],['cimg','صور الأقسام'],['an','تحليل الأداء']].map(function(t){return '<button class="chip'+(t[0]===atab?' on':'')+'" data-a="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('');
-  return '<section class="adm"><div class="wrap"><h2>لوحة التحكم</h2><p class="sub">دي صفحة ليك إنت بس. بعد ما تعدّل دوس "حفظ ونشر" والموقع بيتحدّث خلال دقيقة تقريبًا. <button class="btn sm ghost" data-a="logout">خروج</button></p><div class="tabs">'+tabs+'</div>'+(atab==='prod'?prodTab():atab==='set'?setTab():atab==='req'?reqTab():atab==='cimg'?cimgTab():atab==='home'?homeTab():anTab())+'</div></section>';
+  return '<section class="adm"><div class="wrap"><h2>لوحة التحكم</h2>'+ghWarn()+draftBanner()+'<p class="sub">دي صفحة ليك إنت بس. بعد ما تعدّل دوس "حفظ ونشر" والموقع بيتحدّث خلال دقيقة تقريبًا. <button class="btn sm ghost" data-a="logout">خروج</button></p><div class="tabs">'+tabs+'</div>'+(atab==='prod'?prodTab():atab==='set'?setTab():atab==='req'?reqTab():atab==='cimg'?cimgTab():atab==='home'?homeTab():anTab())+'</div></section>';
 }
 function prodTab(){
   var e=S.items.filter(function(i){return i.id===editId})[0]||{n:'',t:S.cats[0],p:'',pr:'',q:5,d:'',f:0,h:0};
@@ -1059,7 +1101,7 @@ function render(){
   $('app').innerHTML=v();nav();cc();$('app').className='';void $('app').offsetWidth;$('app').className='pg';if(page==='admin'&&atab==='req'){if(SB.ses&&reqAdmin===null)loadReq();else if(reqAdmin)loadReqPhotos()}
   if(page==='account')loadOrders();if(page.indexOf('p-')===0){loadReviews();loadViews()}if(page==='sell'||page==='repair')sprev();if(page==='store'||R[page]){grid();$('sort').value=sort}
 }
-function mark(){dirty=true;$('bar').className='on';$('msg').textContent='فيه تعديلات لسه متنشرتش'}
+function mark(){dirty=true;$('bar').className='on';$('msg').textContent='فيه تعديلات لسه متنشرتش';draftSave()}
 function list(s){return s.split(/[,،]/).map(function(x){return x.trim()}).filter(Boolean)}
 document.addEventListener('click',function(e){
   var b=e.target.closest('[data-a]');if(!b)return;var a=b.getAttribute('data-a'),v=b.getAttribute('data-v');
@@ -1090,6 +1132,10 @@ document.addEventListener('click',function(e){
   else if(a==='dq'){var it2=S.items.filter(function(x){return 'p-'+x.id===page})[0];if(it2){var nq=dQty+(+v),mx=qty(it2)||1;if(nq>mx){toast('وصلت للحد الأقصى المتاح من المنتج');nq=mx}dQty=Math.max(1,nq);var e2=$('dqn');if(e2)e2.textContent=fmt(dQty)}}
   else if(a==='aio'){document.body.classList.toggle('aiopen');if(document.body.classList.contains('aiopen')){aiRender();aiPlace()}}
   else if(a==='aiq'){aiAsk(v)}
+  else if(a==='ghtest')ghTest();
+  else if(a==='bkp'){dl(buildHtml());var gm=$('ght');if(gm)gm.textContent='اتنزّل ملف احتياطي بكل بياناتك الحالية.'}
+  else if(a==='drrs')drRestore();
+  else if(a==='drdel'){draft=null;idbDel('draft').catch(function(){});render()}
   else if(a==='rqvid')rqVid(+v);
   else if(a==='rqf'){reqFilter=v;render()}
   else if(a==='rqr'){reqAdmin=null;reqs=null;render()}
@@ -1145,6 +1191,8 @@ document.addEventListener('keydown',function(e){if(e.ctrlKey&&e.shiftKey&&e.code
 var kb=[];document.addEventListener('keydown',function(e){var t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;kb.push(e.code);if(kb.length>5)kb.shift();if(kb.join()==='KeyA,KeyD,KeyM,KeyI,KeyN')location.hash='#owner-login'});
 window.addEventListener('hashchange',function(){var a=$('app'),h=(location.hash||'#home').slice(1);a.classList.add('out');document.body.classList.remove('menuopen');setTimeout(function(){if(!isBack&&page!==h){stack.push(page);if(stack.length>30)stack.shift()}isBack=0;page=h;dQty=1;if(page==='sell'||page==='repair'){sellFiles=[];sellerPhoto=null;sellVideo=null}if(page==='store'&&!keep){filt='الكل';fp='';fm='';fb=''}keep=0;a.classList.remove('out');render();window.scrollTo(0,0)},180)});
 initLang();page=(location.hash||'#home').slice(1);render();sbInit();aiRender();aiDragInit();
+try{idbGet('draft').then(function(d){draft=d||null;if(page==='admin')render()}).catch(function(){})}catch(e){}
+window.addEventListener('beforeunload',function(e){if(dirty&&admin){e.preventDefault();e.returnValue=''}});
 window.addEventListener('load',function(){setTimeout(function(){try{var n=performance.getEntriesByType('navigation')[0];loadMs=Math.round(n?(n.loadEventStart||n.domContentLoadedEventEnd):performance.now())}catch(e){loadMs=Math.round(performance.now())}},50)});
 })();
 </script>
